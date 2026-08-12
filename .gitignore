@@ -1,0 +1,7 @@
+nul
+dist/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.log
+*.pem

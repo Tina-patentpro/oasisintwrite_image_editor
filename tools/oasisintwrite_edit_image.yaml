@@ -1,0 +1,53 @@
+description:
+  human:
+    en_US: Edit one reference image using one instruction with Tu-Zi chat completions and gpt-image-2-vip.
+    zh_Hans: 使用 Tu-Zi Chat Completions 和 gpt-image-2-vip 根据一张参考图和一段修改指令进行改图。
+  llm: >-
+    Edit exactly one reference image according to one text instruction and return
+    validated Dify image files as the primary output. To request a size, add a
+    separate directive such as "size: 4K" or "尺寸: 4K" inside the prompt.
+    Supported sizes: 1K, 2K, 4K. Default is 2K. The output aspect ratio is
+    inferred from the reference image by default. To override it, add a separate
+    directive such as "aspect_ratio: 16:9" or "比例: 16:9".
+
+identity:
+  author: tina-patentpro
+  name: oasisintwrite_edit_image
+  label:
+    en_US: Edit Image with GPT
+    zh_Hans: 文改图-GPT
+  icon: icon.png
+
+parameters:
+  - name: reference_image
+    type: file
+    required: true
+    label:
+      en_US: Reference Image
+      zh_Hans: 参考图
+    human_description:
+      en_US: The single image to edit.
+      zh_Hans: 需要编辑的一张参考图。
+    form: llm
+
+  - name: prompt
+    type: string
+    required: true
+    label:
+      en_US: Edit Instruction
+      zh_Hans: 修改指令
+    human_description:
+      en_US: >-
+        Describe how to modify the reference image. To control output size, add
+        a separate line such as "size: 4K" or "尺寸: 4K". To override the
+        inferred aspect ratio, add "aspect_ratio: 16:9" or "比例: 16:9".
+      zh_Hans: >-
+        描述如何修改参考图。若需指定输出尺寸，请单独写一行“size: 4K”或“尺寸:
+        4K”。若需覆盖自动推断的比例，请单独写一行“aspect_ratio:
+        16:9”或“比例: 16:9”。
+    form: llm
+    max_length: 5000
+
+extra:
+  python:
+    source: tools/oasisintwrite_edit_image.py

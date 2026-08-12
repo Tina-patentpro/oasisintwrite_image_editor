@@ -1,0 +1,37 @@
+identity:
+  name: oasisintwrite_image_editor
+  author: tina-patentpro
+  label:
+    en_US: OasisIntWrite Image Editor
+    zh_Hans: 文改图-GPT
+  description:
+    en_US: |
+      Edit one reference image with one instruction using Tu-Zi chat completions and gpt-image-2-vip.
+      JSON is kept as compact metadata only, while files are the primary output.
+    zh_Hans: |
+      使用 Tu-Zi Chat Completions 与 gpt-image-2-vip 根据一张参考图和一段修改指令进行改图。
+      JSON 仅保留精简元信息，files 为主输出。
+  icon: icon.png
+  tags:
+    - image
+    - productivity
+
+credentials_for_provider:
+  openrouter_api_key:
+    type: secret-input
+    required: true
+    label:
+      en_US: API Key
+      zh_Hans: API 密钥
+    help:
+      en_US: Please input your Tu-Zi API Key
+      zh_Hans: 请输入您的 Tu-Zi API 密钥
+    placeholder:
+      en_US: sk-...
+
+extra:
+  python:
+    source: provider/oasisintwrite_image_editor_provider.py
+
+tools:
+  - tools/oasisintwrite_edit_image.yaml
