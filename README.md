@@ -1,22 +1,66 @@
-# 文改图-GPT
+# 文改图 GPT · 在 Dify 中编辑一张图
 
-`oasisintwrite_image_editor` 是一个独立的 Dify 工具插件，当前版本为 `0.0.7`。
+给一张参考图和一句修改要求，取回图片后对照原图复核。插件 `oasisintwrite_image_editor` 版本 [0.0.7](manifest.yaml)。
 
-## 用途
+**运行会把图片和指令发给外部模型服务。** 请先确认具备发送权限、了解数据去向和可能的费用。第一次使用请选自己绘制的公开示例图。
 
-- 每次只处理 **一张参考图**
-- 每次只接收 **一段修改指令**
-- 通过 Tu-Zi Chat Completions 调用 `gpt-image-2-vip`
-- 成功时优先输出 Dify 标准图片文件 `files`
-- JSON 只保留精简元信息，不承载完整 base64 图片
-- 默认图片大小上限为 20MB，可通过环境变量 `OASISINTWRITE_IMAGE_EDITOR_MAX_IMAGE_BYTES` 调整
-- 默认按参考图宽高自动推断最接近支持列表的输出比例；也可在 `prompt` 中显式指定比例
-- 默认关闭普通远程参考图 URL；推荐通过 Dify file/base64/data URL 传入参考图。确需兼容远程 HTTPS URL 时，可显式开启环境变量，插件会校验协议、端口、DNS 解析、重定向与图片大小
-- 对 Dify 签名的本地文件预览 HTTP URL，可配置内部文件访问基址，避免插件容器访问同机公网 IP 时发生回环超时
-- 为降低非预期外联风险，默认不下载上游返回的远程输出图 URL；请优先让上游返回 data URL 或 `b64_json`
-- Tu-Zi 主调用对瞬时 `502/503/504` 做一次带退避的有限重试；远程下载重试同样带退避，避免无等待重试放大上游压力
+## 先试一处改动
 
-## 可选环境变量
+1. 在 `reference_image` 放入一张有矩形外壳和两个圆孔的示意图。
+2. 在 `prompt` 填写下面的指令。输出比例默认根据参考图推断。
+3. 查看返回的 `files` 图片，逐项对照边框、圆孔数量和位置。若非目标区域发生变化，保留原图，暂缓使用结果。
+
+```text
+只把外壳的灰色填充改为白色。
+保持轮廓、孔位和标号不变。
+两个圆孔的大小不变。
+```
+
+这是输入示例。模型生成的图像可能改变细节，不能据此认定几何尺寸或技术结构。需要按图号管理多张图时，请看[专利附图工程预览](https://github.com/Tina-patentpro/oasis-patent-drawing-dify)。
+
+## 输入和输出
+
+[工具参数](tools/oasisintwrite_edit_image.yaml) · [处理逻辑](tools/oasisintwrite_edit_image.py)
+
+- 每次需要一张图和一段指令。默认图像上限为 20 MiB，另有像素数限制。优先使用 Dify 文件输入。
+- 默认通过 Tu-Zi Chat Completions 调用 `gpt-image-2-vip`。成功时优先输出 Dify 图片文件，JSON 只含精简元信息。
+- **普通远程参考图 URL 默认关闭，远程结果图 URL 下载默认开启。** 若环境禁止从结果链接取图，先按[源码默认值](tools/oasisintwrite_edit_image.py#L179-L197)检查部署配置，并要求上游返回 data URL 或 `b64_json`。
+
+<details>
+<summary><strong>可选尺寸和宽高比</strong></summary>
+
+可在 `prompt` 中单独添加尺寸指令。
+
+```text
+size: 4K
+```
+
+或用中文。
+
+```text
+尺寸: 4K
+```
+
+支持`1K / 2K / 4K`，默认 `2K`。
+
+可在 `prompt` 中单独添加比例指令，覆盖默认的参考图比例推断。
+
+```text
+aspect_ratio: 16:9
+```
+
+或用中文。
+
+```text
+比例: 16:9
+```
+
+支持`1:8 / 1:4 / 9:16 / 2:3 / 3:4 / 4:5 / 1:1 / 5:4 / 4:3 / 3:2 / 16:9 / 21:9 / 4:1 / 8:1`。
+
+</details>
+
+<details>
+<summary><strong>管理员配置与网络行为</strong></summary>
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -27,45 +71,19 @@
 | `OASISINTWRITE_IMAGE_EDITOR_MAX_DOWNLOAD_WALL_SECONDS` | `60` | 远程图片下载总时长上限，防止 slow-drip 长连接占用 worker |
 | `OASISINTWRITE_IMAGE_EDITOR_ALLOW_REMOTE_REFERENCE_URL` | `false` | 是否允许普通参考图使用远程 URL；默认关闭。开启后只允许安全的 `https` 公网地址，并会校验重定向与 DNS 解析结果；仍存在 DNS rebinding 类架构风险，生产环境优先使用 Dify file/base64/data URL |
 | `OASISINTWRITE_IMAGE_EDITOR_ALLOW_HTTP_DIFY_FILE_REFERENCE_URL` | `true` | 是否允许 Dify 本地文件预览的签名 HTTP URL 作为参考图兼容入口 |
-| `OASISINTWRITE_IMAGE_EDITOR_DIFY_INTERNAL_FILES_URL` | 空 | 可选内部抓取基址，例如 `http://api:5001`；仅在输入已经是 Dify 签名 `/files/<id>/file-preview?...` URL 时使用 |
-| `OASISINTWRITE_IMAGE_EDITOR_ALLOW_REMOTE_OUTPUT_URL` | `true` | 是否允许下载上游返回的远程输出图 URL；默认开启，下载前仍会校验重定向与 DNS 解析结果 |
+| `OASISINTWRITE_IMAGE_EDITOR_DIFY_INTERNAL_FILES_URL` | 空 | 可选内部抓取基址，仅在输入已经是 Dify 签名 `/files/<id>/file-preview?...` URL 时使用 |
+| `OASISINTWRITE_IMAGE_EDITOR_ALLOW_REMOTE_OUTPUT_URL` | `true` | 是否允许下载上游返回的远程输出图 URL；默认开启。下载前校验重定向与 DNS 解析结果 |
 | `OASISINTWRITE_IMAGE_EDITOR_PAYLOAD_STYLE` | `image_config` | 请求体字段风格。默认沿用本地 `gpt-image-2-vip` 路线的 `image_config`；若真实 Tu-Zi 运行返回字段不兼容，可设为 `quality` 切换到文档形态 |
 | `OASISINTWRITE_IMAGE_EDITOR_QUALITY_STYLE_MODEL_ID` | `gpt-image-2` | `PAYLOAD_STYLE=quality` 时使用的模型名 |
 
-## 参数
+- 默认关闭普通远程参考图 URL；推荐通过 Dify file/base64/data URL 传入参考图。确需兼容远程 HTTPS URL 时，可显式开启环境变量，插件会校验协议、端口、DNS 解析、重定向与图片大小
+- 对 Dify 签名的本地文件预览 HTTP URL，可配置内部文件访问基址，避免插件容器访问同机公网 IP 时发生回环超时
+- Tu-Zi 主调用对瞬时 `502/503/504` 做一次带退避的有限重试；远程下载重试同样带退避，避免无等待重试放大上游压力
 
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `reference_image` | `file` | 是 | 需要编辑的参考图 |
-| `prompt` | `string` | 是 | 修改指令 |
+</details>
 
-可在 `prompt` 中单独添加尺寸指令：
-
-```text
-size: 4K
-```
-
-或：
-
-```text
-尺寸: 4K
-```
-
-支持值：`1K / 2K / 4K`，默认 `2K`。
-
-可在 `prompt` 中单独添加比例指令，覆盖默认的参考图比例推断：
-
-```text
-aspect_ratio: 16:9
-```
-
-或：
-
-```text
-比例: 16:9
-```
-
-支持值：`1:8 / 1:4 / 9:16 / 2:3 / 3:4 / 4:5 / 1:1 / 5:4 / 4:3 / 3:2 / 16:9 / 21:9 / 4:1 / 8:1`。
+<details>
+<summary><strong>本地测试与打包</strong></summary>
 
 ## 本地测试
 
@@ -79,12 +97,22 @@ python -m pytest -q
 python -X utf8 tools\package_plugin.py
 ```
 
-默认输出：
+默认输出路径如下。
 
 ```text
 dist\oasisintwrite_image_editor.clean.difypkg
 ```
 
-## 当前验证边界
+</details>
 
-本项目可在本地完成静态测试、编译、打包和包内容检查。真实运行是否可用，需要在 Dify 中配置真实 Tu-Zi API Key 后执行一次参考图改图来确认。普通远程参考图 URL 默认关闭；如业务必须启用，建议在受控网络中使用，并优先改造为 Dify file 输入以规避 DNS rebinding 风险。
+## 验证范围
+
+本地静态检查、测试与打包不能证明目标 Dify 可用。实际运行需要在实例内配置 Tu-Zi 凭据并获准试用。请保留原图，先用虚构样例核对输出文件、比例和编辑范围。
+
+[许可](LICENSE)
+
+---
+
+[绿洲慧写主页](https://github.com/Tina-patentpro) · [发明人练习](https://github.com/Tina-patentpro/oasis-patent-skills/blob/main/docs/inventor-handoff.md) · [反馈问题](https://github.com/Tina-patentpro/oasisintwrite_image_editor/issues)
+
+公开反馈请只用虚构材料。不要上传未公开发明、客户文件、凭据或含个人信息的日志。
