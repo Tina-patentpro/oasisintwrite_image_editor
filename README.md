@@ -1,3 +1,5 @@
+<a name="文改图-gpt"></a><a name="用途"></a>
+
 # 文改图 GPT · 在 Dify 中编辑一张图
 
 给一张参考图和一句修改要求，取回图片后对照原图复核。插件 `oasisintwrite_image_editor` 版本 [0.0.7](manifest.yaml)。
@@ -18,6 +20,8 @@
 
 这是输入示例。模型生成的图像可能改变细节，不能据此认定几何尺寸或技术结构。需要按图号管理多张图时，请看[专利附图工程预览](https://github.com/Tina-patentpro/oasis-patent-drawing-dify)。
 
+<a name="参数"></a>
+
 ## 输入和输出
 
 [工具参数](tools/oasisintwrite_edit_image.yaml) · [处理逻辑](tools/oasisintwrite_edit_image.py)
@@ -25,6 +29,7 @@
 - 每次需要一张图和一段指令。默认图像上限为 20 MiB，另有像素数限制。优先使用 Dify 文件输入。
 - 默认通过 Tu-Zi Chat Completions 调用 `gpt-image-2-vip`。成功时优先输出 Dify 图片文件，JSON 只含精简元信息。
 - **普通远程参考图 URL 默认关闭，远程结果图 URL 下载默认开启。** 若环境禁止从结果链接取图，先按[源码默认值](tools/oasisintwrite_edit_image.py#L179-L197)检查部署配置，并要求上游返回 data URL 或 `b64_json`。
+- 如果遇到 `remote_image_url_disabled`，表示当前配置关闭了远程结果图下载。只需改用上述内嵌格式，无需开放远程参考图。
 
 <details>
 <summary><strong>可选尺寸和宽高比</strong></summary>
@@ -58,6 +63,8 @@ aspect_ratio: 16:9
 支持`1:8 / 1:4 / 9:16 / 2:3 / 3:4 / 4:5 / 1:1 / 5:4 / 4:3 / 3:2 / 16:9 / 21:9 / 4:1 / 8:1`。
 
 </details>
+
+<a name="可选环境变量"></a>
 
 <details>
 <summary><strong>管理员配置与网络行为</strong></summary>
@@ -104,6 +111,8 @@ dist\oasisintwrite_image_editor.clean.difypkg
 ```
 
 </details>
+
+<a name="当前验证边界"></a>
 
 ## 验证范围
 

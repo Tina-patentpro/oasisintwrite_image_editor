@@ -1077,8 +1077,7 @@ def materialize_image_candidate(
         if not allow_remote_url:
             raise ImageProcessingError(
                 "remote_image_url_disabled",
-                "远程图片 URL 下载默认关闭；请让上游返回 data URL 或 b64_json，"
-                "或显式设置 OASISINTWRITE_IMAGE_EDITOR_ALLOW_REMOTE_OUTPUT_URL=true",
+                "当前配置已关闭远程结果图下载，请让上游返回 data URL 或 b64_json。",
             )
         return _prepare_remote_url_candidate(candidate, index)
     if candidate.source_format == "bytes":
