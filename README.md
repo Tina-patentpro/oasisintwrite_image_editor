@@ -6,6 +6,8 @@
 
 **运行会把图片和指令发给外部模型服务。** 请先确认具备发送权限、了解数据去向和可能的费用。第一次使用请选自己绘制的公开示例图。
 
+**已安装 [v0.0.7 附件](https://github.com/Tina-patentpro/oasisintwrite_image_editor/releases/tag/v0.0.7)？** 包里的报错仍写着结果图下载“默认关闭”。普通远程参考图默认关，远程结果图下载默认开。当前源码更正了提示，版本号和开关默认值保持不变。[核对管理员配置](#可选环境变量)
+
 ## 先试一处改动
 
 1. 在 `reference_image` 放入一张有矩形外壳和两个圆孔的示意图。
@@ -29,7 +31,7 @@
 - 每次需要一张图和一段指令。默认图像上限为 20 MiB，另有像素数限制。优先使用 Dify 文件输入。
 - 默认通过 Tu-Zi Chat Completions 调用 `gpt-image-2-vip`。成功时优先输出 Dify 图片文件，JSON 只含精简元信息。
 - **普通远程参考图 URL 默认关闭，远程结果图 URL 下载默认开启。** 若环境禁止从结果链接取图，先按[源码默认值](tools/oasisintwrite_edit_image.py#L179-L197)检查部署配置，并要求上游返回 data URL 或 `b64_json`。
-- 如果遇到 `remote_image_url_disabled`，表示当前配置关闭了远程结果图下载。只需改用上述内嵌格式，无需开放远程参考图。
+- 如果遇到 `remote_image_url_disabled`，请检查本次调用参数和环境配置是否关闭了结果图下载。可改用上述内嵌格式，无需开放远程参考图。
 
 <details>
 <summary><strong>可选尺寸和宽高比</strong></summary>
@@ -69,22 +71,93 @@ aspect_ratio: 16:9
 <details>
 <summary><strong>管理员配置与网络行为</strong></summary>
 
-| 变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `OASISINTWRITE_IMAGE_EDITOR_CONNECT_TIMEOUT_SECONDS` | `30` | 连接超时 |
-| `OASISINTWRITE_IMAGE_EDITOR_READ_TIMEOUT_SECONDS` | `900` | 读取超时 |
-| `OASISINTWRITE_IMAGE_EDITOR_MAX_IMAGE_BYTES` | `20971520` | 单张图片最大字节数 |
-| `OASISINTWRITE_IMAGE_EDITOR_MAX_IMAGE_PIXELS` | `33000000` | 单张图片最大像素数，用于拦截小体积高像素的解压炸弹 |
-| `OASISINTWRITE_IMAGE_EDITOR_MAX_DOWNLOAD_WALL_SECONDS` | `60` | 远程图片下载总时长上限，防止 slow-drip 长连接占用 worker |
-| `OASISINTWRITE_IMAGE_EDITOR_ALLOW_REMOTE_REFERENCE_URL` | `false` | 是否允许普通参考图使用远程 URL；默认关闭。开启后只允许安全的 `https` 公网地址，并会校验重定向与 DNS 解析结果；仍存在 DNS rebinding 类架构风险，生产环境优先使用 Dify file/base64/data URL |
-| `OASISINTWRITE_IMAGE_EDITOR_ALLOW_HTTP_DIFY_FILE_REFERENCE_URL` | `true` | 是否允许 Dify 本地文件预览的签名 HTTP URL 作为参考图兼容入口 |
-| `OASISINTWRITE_IMAGE_EDITOR_DIFY_INTERNAL_FILES_URL` | 空 | 可选内部抓取基址，仅在输入已经是 Dify 签名 `/files/<id>/file-preview?...` URL 时使用 |
-| `OASISINTWRITE_IMAGE_EDITOR_ALLOW_REMOTE_OUTPUT_URL` | `true` | 是否允许下载上游返回的远程输出图 URL；默认开启。下载前校验重定向与 DNS 解析结果 |
-| `OASISINTWRITE_IMAGE_EDITOR_PAYLOAD_STYLE` | `image_config` | 请求体字段风格。默认沿用本地 `gpt-image-2-vip` 路线的 `image_config`；若真实 Tu-Zi 运行返回字段不兼容，可设为 `quality` 切换到文档形态 |
-| `OASISINTWRITE_IMAGE_EDITOR_QUALITY_STYLE_MODEL_ID` | `gpt-image-2` | `PAYLOAD_STYLE=quality` 时使用的模型名 |
+**普通远程参考图默认关。远程结果图下载默认开。** 下面每项先列用途和默认值，代码框可复制完整变量名。
 
-- 默认关闭普通远程参考图 URL；推荐通过 Dify file/base64/data URL 传入参考图。确需兼容远程 HTTPS URL 时，可显式开启环境变量，插件会校验协议、端口、DNS 解析、重定向与图片大小
-- 对 Dify 签名的本地文件预览 HTTP URL，可配置内部文件访问基址，避免插件容器访问同机公网 IP 时发生回环超时
+**远程参考图**　默认关 `false`。
+
+优先用 Dify 文件、base64 或 data URL。开启后只接受符合检查条件的公网 HTTPS 地址。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_ALLOW_REMOTE_REFERENCE_URL
+```
+
+**下载远程结果图**　默认开 `true`。
+
+关闭后请让上游返回 data URL 或 `b64_json`。输入端的开关可保持关闭。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_ALLOW_REMOTE_OUTPUT_URL
+```
+
+**Dify 签名预览**　默认开 `true`。
+
+用于兼容 Dify 签名的本地 HTTP 文件预览链接，普通远程输入由第一个开关控制。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_ALLOW_HTTP_DIFY_FILE_REFERENCE_URL
+```
+
+**内部文件基址**　默认未指定。
+
+仅用于已签名的 Dify 预览路径。未设置时依次尝试 `INTERNAL_FILES_URL`、`PLUGIN_DIFY_INNER_API_URL`，都未设置时为空。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_DIFY_INTERNAL_FILES_URL
+```
+
+**连接超时**　默认 30 秒 `30`。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_CONNECT_TIMEOUT_SECONDS
+```
+
+**读取超时**　默认 900 秒 `900`。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_READ_TIMEOUT_SECONDS
+```
+
+**下载总时长**　默认 60 秒 `60`。
+
+限制一次远程图片下载占用的时间。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_MAX_DOWNLOAD_WALL_SECONDS
+```
+
+**单图体积**　默认 20 MiB `20971520`。
+
+按字节设置。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_MAX_IMAGE_BYTES
+```
+
+**单图像素上限**　默认 3300 万 `33000000`。
+
+文件体积合规时仍会检查像素数。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_MAX_IMAGE_PIXELS
+```
+
+**请求格式**　默认 `image_config`。
+
+默认使用 `gpt-image-2-vip` 路线的 `image_config`。若上游要求另一种字段格式，可设为 `quality`。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_PAYLOAD_STYLE
+```
+
+**备用模型**　默认 `gpt-image-2`。
+
+仅在请求格式设为 `quality` 时使用。
+
+```text
+OASISINTWRITE_IMAGE_EDITOR_QUALITY_STYLE_MODEL_ID
+```
+
+- 插件会检查远程链接的协议、端口、DNS 解析、重定向和图片大小。部署时仍需考虑 DNS 重绑定风险，优先使用获准的文件输入。
 - Tu-Zi 主调用对瞬时 `502/503/504` 做一次带退避的有限重试；远程下载重试同样带退避，避免无等待重试放大上游压力
 
 </details>
